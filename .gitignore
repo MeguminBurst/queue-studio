@@ -1,0 +1,10 @@
+node_modules/
+/public/
+data/
+*.sqlite*
+*.log
+.env*
+.DS_Store
+coverage/
+shots/
+dist/

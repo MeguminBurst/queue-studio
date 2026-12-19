@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Queue Studio · 离线运行回放</title>
+<style>
+:root{font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;color:#183045;background:#f4f7fa;--muted:#617689;--line:#e0e8ed;--teal:#007969}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}button,input,select{font:inherit}
+header{background:#112739;color:#fff}
+header>div,main{max-width:1180px;padding:0 30px;margin:auto}
+header>div,.line,nav,.controls,.row{display:flex;align-items:center;gap:12px}
+header>div{height:70px}
+.brand{display:flex;align-items:center;gap:12px;font-size:21px;letter-spacing:-.5px;font-weight:650}
+header .brand svg{width:34px}header small{margin-left:auto;color:#a5e6d6;font-size:12px;letter-spacing:1px}
+main{padding-block:28px;display:grid;gap:18px}
+.line{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:25px}h2{font-size:16px}p,small{color:var(--muted)}p{line-height:1.8;font-size:13px}
+button,select{border-radius:8px;border:1px solid #d9e2eb;background:white;cursor:pointer;color:#345269;white-space:nowrap;padding:7px 14px;font-size:13px}
+button:hover,button.sel{border-color:#3cb8a1;color:#00786b;background:#e5f8f3}
+.primary,.primary:hover{background:#027c6c;color:#fff;border-color:transparent;min-width:86px}
+button:focus-visible,select:focus-visible{outline:3px solid #57c6b8}nav{gap:8px;flex-wrap:wrap}
+section{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #173d4904;min-width:0;overflow:hidden}
+.pad{padding:18px 22px}.summary{display:grid;gap:6px}
+.metric{font-size:13px;display:flex;align-items:center;gap:14px;color:#617689;flex-wrap:wrap}
+.chip{border-radius:20px;background:#e5f8f2;color:#087b68;padding:3px 11px;font-size:12px}
+.chip.failed{color:#b74238;background:#ffeee9}.chip.running{color:#2564bd;background:#e9f2ff}
+#diagram{background:radial-gradient(#dce5ec .9px,transparent 1px) 0 0/16px 16px,#f8fbfd;overflow:auto;border-block:1px solid var(--line)}
+#board{width:100%;height:226px;min-width:890px;position:relative}#board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#board button{height:68px;width:15.8%;position:absolute;transform:translate(-50%,-50%);border-radius:10px;text-align:left;box-shadow:0 2px 5px #30465a0d;color:#1f374b;line-height:1.8;background:#fff;display:flex;align-items:center;gap:9px;padding:8px 11px}
+.nodeicon{display:grid;place-items:center;background:#edf1f8;color:#647c93;font-size:17px;font-weight:600;width:29px;height:31px;flex:none;border-radius:8px}
+#board button:hover,#board button.current{box-shadow:0 0 0 3px #1c987933}
+#board button small{display:block;font-size:11px}
+#board .success .nodeicon,.key .success{background:#e0f7ee;color:#00866e}#board button.success{border-color:#81cab8}
+#board .started .nodeicon{background:#e2effe;color:#2278df}#board button.started{border-color:#4b9fec}
+#board .error .nodeicon,#board .retry .nodeicon{background:#fff0e4;color:#d67122}#board button.error,#board button.retry{border-color:#f2a569}
+#board button.skipped{border-style:dashed}
+.controls{padding:16px 22px;flex-wrap:wrap}.controls input{accent-color:#048c79;cursor:pointer;flex:1;min-width:80px}
+time,code{font-family:Consolas,monospace;font-size:13px;color:#61778a}
+#moment{background:#f8fafc;color:#4b647b;border-top:1px solid var(--line);padding:10px 22px;font-size:13px;min-height:42px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.scroll{overflow:auto;max-height:310px}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px}
+td,th{padding:9px 20px;border-top:1px solid #eaf0f5}th{background:#f7f9fb;color:var(--muted);font-weight:500;position:sticky;top:0}
+#events{padding:0 14px 10px}
+#events button{display:flex;gap:13px;text-align:left;align-items:center;width:100%;border:0;border-top:1px solid #eaf0f5;border-radius:0;padding:10px 8px;white-space:normal;font-size:12px}
+#events time{font-size:12px;white-space:nowrap;min-width:54px}
+#events button.retry,#events button.error{color:#ab4f21}
+#result .empty{padding:36px 25px;background:#f8fafc;margin:0 21px 18px;text-align:center;border-radius:10px;color:#667989}
+footer{color:#748799;font-size:12px;padding:0 0 10px}
+@media(max-width:880px){main,header>div{padding-inline:16px}.grid{grid-template-columns:minmax(0,1fr)}#board{min-width:930px}.controls{padding:14px}.pad{padding:16px}.controls input{order:10;flex-basis:100%}}
+@media(max-width:550px){main{padding-block:16px;gap:12px}header small{font-size:11px}.brand{font-size:18px}header>div{height:59px}button,select{font-size:12px;padding:6px 10px}nav{gap:6px}h1{font-size:21px}.controls{gap:8px}#board{min-width:890px}.primary{min-width:65px}time{font-size:11px}}
+</style></head>
+<body>
+<header><div><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <path fill="#52e3c5" d="M20 2 38 11.3 20 20.6 2 11.3z"/>
+  <path fill="#1dac9a" d="m2 17 18 9.3L38 17v6L20 32.3 2 23z"/>
+  <path fill="#65f4d4" d="m20 26.3 18-9.3v6l-18 9.3z"/>
+  <path fill="#52e3c5" d="m28 30.2 6.4-3.3 4.6 5.8-6.3 3.4z"/>
+</svg>
+ Queue Studio</div><small>离线回放 · v0.1.0</small></div></header>
+<main>
+<div class="line"><h1>工作流运行回放</h1><nav id="tabs"></nav></div>
+<section>
+<div class="pad summary"><div class="line"><h2 id="title"></h2><div class="metric" id="stats"></div></div><p id="summary"></p></div>
+<div id="diagram"><div id="board"></div></div>
+<div class="controls">
+<button class="primary" id="play">重新播放</button><input type="range" id="seek" min="0" step="1" aria-label="播放进度"><time id="time"></time>
+<select aria-label="速度" id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<button id="point">跳到重试</button></div>
+<div id="moment"></div>
+</section>
+<div class="grid">
+<section><div class="pad line"><h2 id="selected"></h2><small id="rowCount"></small></div><div class="scroll" id="result"></div></section>
+<section><div class="pad line"><h2>事件记录</h2><small>点击事件回到当时</small></div><div class="scroll" id="events"></div></section>
+</div>
+<footer>本文件从 Queue Studio 演示数据库导出。输入为合成数据，时间、依赖和结果来自真实执行记录。回放仅在本页读取数据，不会提交任务。点击节点预览最多 10 行。</footer>
+</main>
+<script>
+const data=[{"id":3,"name":"接口耗时分析","description":"筛选正常响应，按区域和接口并行统计平均耗时，再合并排序。区域统计首次执行会模拟失败。","nodes":[{"id":"source","name":"读取访问记录","type":"input","deps":[],"count":240,"rows":[{"id":1,"region":"上海","route":"/search","status":503,"ms":20},{"id":2,"region":"杭州","route":"/notes","status":200,"ms":252},{"id":3,"region":"成都","route":"/export","status":200,"ms":546},{"id":4,"region":"深圳","route":"/feed","status":200,"ms":182},{"id":5,"region":"上海","route":"/users","status":200,"ms":360},{"id":6,"region":"杭州","route":"/search","status":200,"ms":240},{"id":7,"region":"成都","route":"/notes","status":200,"ms":362},{"id":8,"region":"深圳","route":"/export","status":200,"ms":366},{"id":9,"region":"上海","route":"/feed","status":200,"ms":372},{"id":10,"region":"杭州","route":"/users","status":200,"ms":260}]},{"id":"ok","name":"筛选成功请求","type":"filter","deps":["source"],"count":221,"rows":[{"id":2,"region":"杭州","route":"/notes","status":200,"ms":252},{"id":3,"region":"成都","route":"/export","status":200,"ms":546},{"id":4,"region":"深圳","route":"/feed","status":200,"ms":182},{"id":5,"region":"上海","route":"/users","status":200,"ms":360},{"id":6,"region":"杭州","route":"/search","status":200,"ms":240},{"id":7,"region":"成都","route":"/notes","status":200,"ms":362},{"id":8,"region":"深圳","route":"/export","status":200,"ms":366},{"id":9,"region":"上海","route":"/feed","status":200,"ms":372},{"id":10,"region":"杭州","route":"/users","status":200,"ms":260},{"id":11,"region":"成都","route":"/search","status":200,"ms":30}]},{"id":"region","name":"按区域统计","type":"group","deps":["ok"],"count":4,"rows":[{"dimension":"region","key":"杭州","rows":55,"value":262.1818},{"dimension":"region","key":"成都","rows":55,"value":240.5455},{"dimension":"region","key":"深圳","rows":56,"value":241.7143},{"dimension":"region","key":"上海","rows":55,"value":220.3636}]},{"id":"route","name":"按接口统计","type":"group","deps":["ok"],"count":5,"rows":[{"dimension":"route","key":"/notes","rows":44,"value":223.3636},{"dimension":"route","key":"/export","rows":45,"value":383.3333},{"dimension":"route","key":"/feed","rows":44,"value":205.6364},{"dimension":"route","key":"/users","rows":44,"value":200},{"dimension":"route","key":"/search","rows":44,"value":190.4545}]},{"id":"merge","name":"汇合结果","type":"merge","deps":["region","route"],"count":9,"rows":[{"dimension":"region","key":"杭州","rows":55,"value":262.1818},{"dimension":"region","key":"成都","rows":55,"value":240.5455},{"dimension":"region","key":"深圳","rows":56,"value":241.7143},{"dimension":"region","key":"上海","rows":55,"value":220.3636},{"dimension":"route","key":"/notes","rows":44,"value":223.3636},{"dimension":"route","key":"/export","rows":45,"value":383.3333},{"dimension":"route","key":"/feed","rows":44,"value":205.6364},{"dimension":"route","key":"/users","rows":44,"value":200},{"dimension":"route","key":"/search","rows":44,"value":190.4545}]},{"id":"sorted","name":"按耗时降序","type":"sort","deps":["merge"],"count":9,"rows":[{"dimension":"route","key":"/export","rows":45,"value":383.3333},{"dimension":"region","key":"杭州","rows":55,"value":262.1818},{"dimension":"region","key":"深圳","rows":56,"value":241.7143},{"dimension":"region","key":"成都","rows":55,"value":240.5455},{"dimension":"route","key":"/notes","rows":44,"value":223.3636},{"dimension":"region","key":"上海","rows":55,"value":220.3636},{"dimension":"route","key":"/feed","rows":44,"value":205.6364},{"dimension":"route","key":"/users","rows":44,"value":200},{"dimension":"route","key":"/search","rows":44,"value":190.4545}]}],"events":[{"kind":"queued","step":null,"message":"已加入队列 · v1 · 优先级 5","at":0},{"kind":"started","step":"source","message":"读取访问记录 · 第 1 轮 / 第 1 次","at":5},{"kind":"success","step":"source","message":"读取访问记录 · 输出 240 行，用时 894 ms","at":898},{"kind":"started","step":"ok","message":"筛选成功请求 · 第 1 轮 / 第 1 次","at":1463},{"kind":"success","step":"ok","message":"筛选成功请求 · 输出 221 行，用时 1075 ms","at":2538},{"kind":"started","step":"region","message":"按区域统计 · 第 1 轮 / 第 1 次","at":2540},{"kind":"started","step":"route","message":"按接口统计 · 第 1 轮 / 第 1 次","at":3220},{"kind":"retry","step":"region","message":"按区域统计 · 模拟故障 · 第 1 次尝试 · 800 ms 后重试","at":4217},{"kind":"started","step":"region","message":"按区域统计 · 第 1 轮 / 第 2 次","at":5119},{"kind":"success","step":"route","message":"按接口统计 · 输出 5 行，用时 1961 ms","at":5181},{"kind":"success","step":"region","message":"按区域统计 · 输出 4 行，用时 1669 ms","at":6787},{"kind":"started","step":"merge","message":"汇合结果 · 第 1 轮 / 第 1 次","at":6788},{"kind":"success","step":"merge","message":"汇合结果 · 输出 9 行，用时 1171 ms","at":7958},{"kind":"started","step":"sorted","message":"按耗时降序 · 第 1 轮 / 第 1 次","at":7958},{"kind":"success","step":"sorted","message":"按耗时降序 · 输出 9 行，用时 969 ms","at":8927},{"kind":"complete","step":null,"message":"全部节点完成","at":8927}],"status":"succeeded"},{"id":2,"name":"故障恢复演练","description":"一个分支耗尽重试，另一个正常完成。可在异常列表排除模拟故障后续跑。","nodes":[{"id":"source","name":"载入探测数据","type":"input","deps":[],"count":60,"rows":[{"id":1,"region":"上海","route":"/search","status":503,"ms":20},{"id":2,"region":"杭州","route":"/notes","status":200,"ms":252},{"id":3,"region":"成都","route":"/export","status":200,"ms":546},{"id":4,"region":"深圳","route":"/feed","status":200,"ms":182},{"id":5,"region":"上海","route":"/users","status":200,"ms":360},{"id":6,"region":"杭州","route":"/search","status":200,"ms":240},{"id":7,"region":"成都","route":"/notes","status":200,"ms":362},{"id":8,"region":"深圳","route":"/export","status":200,"ms":366},{"id":9,"region":"上海","route":"/feed","status":200,"ms":372},{"id":10,"region":"杭州","route":"/users","status":200,"ms":260}]},{"id":"codes","name":"状态码统计","type":"group","deps":["source"],"count":null,"rows":[]},{"id":"regions","name":"区域请求数","type":"group","deps":["source"],"count":4,"rows":[{"dimension":"region","key":"上海","rows":15,"value":15},{"dimension":"region","key":"杭州","rows":15,"value":15},{"dimension":"region","key":"成都","rows":15,"value":15},{"dimension":"region","key":"深圳","rows":15,"value":15}]},{"id":"final","name":"合并统计","type":"merge","deps":["codes","regions"],"count":null,"rows":[]}],"events":[{"kind":"queued","step":null,"message":"已加入队列 · v1 · 优先级 5","at":0},{"kind":"started","step":"source","message":"载入探测数据 · 第 1 轮 / 第 1 次","at":5},{"kind":"success","step":"source","message":"载入探测数据 · 输出 60 行，用时 584 ms","at":588},{"kind":"started","step":"codes","message":"状态码统计 · 第 1 轮 / 第 1 次","at":590},{"kind":"started","step":"regions","message":"区域请求数 · 第 1 轮 / 第 1 次","at":635},{"kind":"retry","step":"codes","message":"状态码统计 · 模拟故障 · 第 1 次尝试 · 800 ms 后重试","at":1463},{"kind":"success","step":"regions","message":"区域请求数 · 输出 4 行，用时 1017 ms","at":1652},{"kind":"started","step":"codes","message":"状态码统计 · 第 1 轮 / 第 2 次","at":2349},{"kind":"error","step":"codes","message":"状态码统计 · 模拟故障 · 第 2 次尝试 · 无剩余重试","at":3220},{"kind":"skipped","step":"final","message":"合并统计 · 上游失败，已跳过","at":3220},{"kind":"failed","step":null,"message":"运行失败，等待人工处理","at":3220}],"status":"failed"},{"id":1,"name":"阅读记录清洗","description":"去掉多余空格和重复书目，汇总各类别的阅读分钟数。","nodes":[{"id":"books","name":"加载书单","type":"input","deps":[],"count":96,"rows":[{"书目":" 书目 1 ","分类":"技术","时长":10},{"书目":" 书目 2 ","分类":"艺术","时长":11},{"书目":" 书目 3 ","分类":"自然","时长":12},{"书目":" 书目 4 ","分类":"历史","时长":13},{"书目":" 书目 5 ","分类":"技术","时长":14},{"书目":" 书目 6 ","分类":"艺术","时长":15},{"书目":" 书目 7 ","分类":"自然","时长":16},{"书目":" 书目 8 ","分类":"历史","时长":17},{"书目":" 书目 9 ","分类":"技术","时长":18},{"书目":" 书目 10 ","分类":"艺术","时长":19}]},{"id":"clean","name":"清理空格","type":"trim","deps":["books"],"count":96,"rows":[{"书目":"书目 1","分类":"技术","时长":10},{"书目":"书目 2","分类":"艺术","时长":11},{"书目":"书目 3","分类":"自然","时长":12},{"书目":"书目 4","分类":"历史","时长":13},{"书目":"书目 5","分类":"技术","时长":14},{"书目":"书目 6","分类":"艺术","时长":15},{"书目":"书目 7","分类":"自然","时长":16},{"书目":"书目 8","分类":"历史","时长":17},{"书目":"书目 9","分类":"技术","时长":18},{"书目":"书目 10","分类":"艺术","时长":19}]},{"id":"unique","name":"按书目去重","type":"distinct","deps":["clean"],"count":83,"rows":[{"书目":"书目 1","分类":"技术","时长":10},{"书目":"书目 2","分类":"艺术","时长":11},{"书目":"书目 3","分类":"自然","时长":12},{"书目":"书目 4","分类":"历史","时长":13},{"书目":"书目 5","分类":"技术","时长":14},{"书目":"书目 6","分类":"艺术","时长":15},{"书目":"书目 7","分类":"自然","时长":16},{"书目":"书目 8","分类":"历史","时长":17},{"书目":"书目 9","分类":"技术","时长":18},{"书目":"书目 10","分类":"艺术","时长":19}]},{"id":"total","name":"累计阅读时间","type":"group","deps":["unique"],"count":4,"rows":[{"dimension":"分类","key":"技术","rows":21,"value":570},{"dimension":"分类","key":"艺术","rows":21,"value":591},{"dimension":"分类","key":"自然","rows":21,"value":612},{"dimension":"分类","key":"历史","rows":20,"value":620}]}],"events":[{"kind":"queued","step":null,"message":"已加入队列 · v1 · 优先级 5","at":1},{"kind":"started","step":"books","message":"加载书单 · 第 1 轮 / 第 1 次","at":3},{"kind":"success","step":"books","message":"加载书单 · 输出 96 行，用时 632 ms","at":635},{"kind":"started","step":"clean","message":"清理空格 · 第 1 轮 / 第 1 次","at":901},{"kind":"success","step":"clean","message":"清理空格 · 输出 96 行，用时 768 ms","at":1668},{"kind":"started","step":"unique","message":"按书目去重 · 第 1 轮 / 第 1 次","at":1669},{"kind":"success","step":"unique","message":"按书目去重 · 输出 83 行，用时 870 ms","at":2540},{"kind":"started","step":"total","message":"累计阅读时间 · 第 1 轮 / 第 1 次","at":2541},{"kind":"success","step":"total","message":"累计阅读时间 · 输出 4 行，用时 914 ms","at":3455},{"kind":"complete","step":null,"message":"全部节点完成","at":3455}],"status":"succeeded"}], $=id=>document.getElementById(id)
+let run,t=0,end=0,playing=false,last=0,cursor=-1,selected,raf,stepEvent=null
+const states={waiting:'等待依赖',started:'运行中',success:'已成功',error:'执行失败',skipped:'上游失败，跳过',retry:'等待重试'}
+const glyph={input:'⇥',filter:'▽',merge:'⋈',sort:'⇅',group:'Σ',distinct:'⧉',trim:'✂'}
+const elapsed=n=>(n/1000).toFixed(2)+' s'
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent=t>=end?'重新播放':'继续播放'}
+function seek(value,focus){
+  pause();t=Math.min(end,Math.max(0,value));if(focus)selected=focus;cursor=-1;draw()
+}
+function draw(){
+  $('seek').value=t;$('time').textContent=elapsed(t)+' / '+elapsed(end)
+  const history=run.events.filter(e=>e.at<=t)
+  if(cursor===history.length)return
+  cursor=history.length
+  const current=history.at(-1)
+  const byId=new Map(history.filter(x=>x.step).map(e=>[e.step,e]))
+  const count=Array.from(byId.values()).filter(e=>e.kind==='success').length
+  const status=t>=end?run.status:'running'
+  $('stats').innerHTML='<span>完成 '+count+' / '+run.nodes.length+'</span><span>重试 '+history.filter(e=>e.kind==='retry').length+' 次</span><span class="chip '+status+'">'+({running:'运行中',succeeded:'已成功',failed:'已失败'})[status]+'</span>'
+  $('moment').textContent=current?elapsed(current.at)+'　'+current.message:'等待任务'
+  for(const n of run.nodes){
+    const kind=byId.get(n.id)?.kind??'waiting',button=$('node-'+n.id)
+    button.className=kind+(selected===n.id?' current':'')
+    button.querySelector('small').textContent=kind==='success'?n.count+' 行 · '+states[kind]:states[kind]
+  }
+  $('events').replaceChildren(...history.reverse().map(e=>{
+    const b=document.createElement('button'),time=document.createElement('time')
+    b.className=e.kind;time.textContent=elapsed(e.at);b.append(time,e.message);b.onclick=()=>seek(e.at,e.step)
+    return b
+  }))
+  const node=run.nodes.find(n=>n.id===selected)
+  $('selected').textContent=node.name+' · 输出'
+  const state=byId.get(selected)?.kind
+  $('rowCount').textContent=state==='success'?node.count+' 行':''
+  let el=$('result')
+  el.replaceChildren()
+  if(state!=='success'){
+    const msg=document.createElement('div');msg.className='empty'
+    msg.textContent=(states[state]??'等待依赖')+'，可以选择已成功的节点查看结果。'
+    el.append(msg)
+  }else{
+    const rows=node.rows,keys=Object.keys(rows[0]||{}),table=document.createElement('table')
+    const tr=table.createTHead().insertRow()
+    for(const k of keys){const th=document.createElement('th');th.textContent=k;tr.append(th)}
+    const tbody=table.createTBody()
+    for(const row of rows){const line=tbody.insertRow();for(const k of keys)line.insertCell().textContent=row[k]}
+    el.append(table)
+  }
+}
+function focusRun(index){
+  pause()
+  run=data[index];end=run.events.at(-1).at;t=end;cursor=-1
+  selected=run.nodes.filter(n=>n.rows?.length).at(-1).id
+  $('seek').max=end;$('play').textContent='重新播放'
+  $('title').textContent=run.name+'　#'+String(run.id).padStart(4,'0')
+  $('summary').textContent=run.description
+  ;[...$('tabs').children].forEach((b,i)=>b.className=i===index?'sel':'')
+  const groups=[]
+  for(const n of run.nodes){
+    const layer=Math.max(-1,...n.deps.map(d=>run.nodes.find(x=>x.id===d).level))+1
+    n.level=layer;(groups[layer]??=[]).push(n)
+  }
+  for(const [i,g] of groups.entries())g.forEach((n,j)=>{n.x=50+(i-(groups.length-1)/2)*20;n.y=50+(j-(g.length-1)/2)*45})
+  let paths=''
+  for(const n of run.nodes)for(const dep of n.deps){
+    const f=run.nodes.find(x=>x.id===dep),mid=(n.x+f.x)/2
+    paths+='<path d="M '+f.x+' '+f.y+' C '+mid+' '+f.y+' '+mid+' '+n.y+' '+n.x+' '+n.y+'" fill="none" stroke="#7ebaae" stroke-width="2" vector-effect="non-scaling-stroke"/>'
+  }
+  $('board').innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+paths+'</svg>'
+  for(const n of run.nodes){
+    const b=document.createElement('button')
+    b.id='node-'+n.id;b.style.left=n.x+'%';b.style.top=n.y+'%'
+    b.innerHTML='<span class="nodeicon">'+glyph[n.type]+'</span><span><b></b><small></small></span>'
+    b.querySelector('b').textContent=n.name;b.onclick=()=>{selected=n.id;cursor=-1;draw()}
+    $('board').append(b)
+  }
+  stepEvent=run.events.find(e=>e.kind==='retry')??run.events[Math.floor(run.events.length/2)]
+  $('point').textContent=stepEvent.kind==='retry'?'跳到重试':'跳到中间'
+  draw()
+  $('diagram').scrollLeft=$('node-'+selected).offsetLeft-$('diagram').clientWidth/2
+}
+function tick(now){
+  if(!playing)return
+  t=Math.min(end,t+(now-last)*Number($('speed').value));last=now;draw()
+  if(t===end)pause();else raf=requestAnimationFrame(tick)
+}
+$('play').onclick=()=>{
+  if(playing){pause();return}
+  if(t>=end)t=0
+  playing=true;last=performance.now();$('play').textContent='暂停';raf=requestAnimationFrame(tick)
+}
+$('seek').oninput=e=>seek(Number(e.target.value))
+$('point').onclick=()=>seek(stepEvent.at,stepEvent.step)
+data.forEach((r,i)=>{const b=document.createElement('button');b.textContent=r.name;b.onclick=()=>focusRun(i);$('tabs').append(b)})
+focusRun(0)
+</script>
+</body></html>

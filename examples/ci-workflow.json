@@ -1,0 +1,137 @@
+{
+  "name": "测试耗时回归分析",
+  "description": "对比两批测试结果，按模块计算平均耗时，同时保留最慢的五个测试用例。",
+  "rows": [
+    {
+      "case_id": "T-001",
+      "suite": "parser",
+      "status": "passed",
+      "ms": "81"
+    },
+    {
+      "case_id": "T-002",
+      "suite": "ui",
+      "status": "passed",
+      "ms": "332"
+    },
+    {
+      "case_id": "T-003",
+      "suite": "export",
+      "status": "failed",
+      "ms": "1200"
+    },
+    {
+      "case_id": "T-004",
+      "suite": "ui",
+      "status": "passed",
+      "ms": "515"
+    },
+    {
+      "case_id": "T-005",
+      "suite": "worker",
+      "status": "passed",
+      "ms": "102"
+    },
+    {
+      "case_id": "T-006",
+      "suite": "parser",
+      "status": "passed",
+      "ms": "75"
+    },
+    {
+      "case_id": "T-007",
+      "suite": "worker",
+      "status": "passed",
+      "ms": "90"
+    },
+    {
+      "case_id": "T-008",
+      "suite": "export",
+      "status": "passed",
+      "ms": "211"
+    }
+  ],
+  "steps": [
+    {
+      "id": "read",
+      "name": "读取测试报告",
+      "type": "input",
+      "deps": [],
+      "config": {},
+      "delay": 0,
+      "timeout": 15000,
+      "retries": 2,
+      "backoff": 800,
+      "failFirst": 0
+    },
+    {
+      "id": "passed",
+      "name": "保留通过的用例",
+      "type": "filter",
+      "deps": [
+        "read"
+      ],
+      "config": {
+        "field": "status",
+        "op": "eq",
+        "value": "passed"
+      },
+      "delay": 0,
+      "timeout": 15000,
+      "retries": 2,
+      "backoff": 800,
+      "failFirst": 0
+    },
+    {
+      "id": "by_time",
+      "name": "耗时降序",
+      "type": "sort",
+      "deps": [
+        "passed"
+      ],
+      "config": {
+        "field": "ms",
+        "order": "desc"
+      },
+      "delay": 0,
+      "timeout": 15000,
+      "retries": 2,
+      "backoff": 800,
+      "failFirst": 0
+    },
+    {
+      "id": "by_suite",
+      "name": "模块平均耗时",
+      "type": "group",
+      "deps": [
+        "passed"
+      ],
+      "config": {
+        "field": "suite",
+        "op": "mean",
+        "measure": "ms"
+      },
+      "delay": 0,
+      "timeout": 15000,
+      "retries": 2,
+      "backoff": 800,
+      "failFirst": 0
+    },
+    {
+      "id": "slowest",
+      "name": "最慢五项",
+      "type": "limit",
+      "deps": [
+        "by_time"
+      ],
+      "config": {
+        "limit": "5"
+      },
+      "delay": 0,
+      "timeout": 15000,
+      "retries": 2,
+      "backoff": 800,
+      "failFirst": 0
+    }
+  ]
+}

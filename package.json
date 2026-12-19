@@ -1,0 +1,35 @@
+{
+  "name": "queue-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first workflow engine with SQLite leases, real workers, fault injection and a Vue operations console.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "start": "node server/main.ts",
+    "demo": "node server/main.ts --demo",
+    "worker": "node server/main.ts --worker",
+    "submit": "node scripts/submit.ts",
+    "format": "prettier --write web server shared tests scripts vite.config.ts --ignore-unknown",
+    "format:check": "prettier --check web server shared tests scripts vite.config.ts --ignore-unknown",
+    "check": "vue-tsc -p tsconfig.json --noEmit",
+    "build": "npm run check && vite build",
+    "test": "node tests/suite.ts",
+    "test:browser": "node scripts/browser.mjs",
+    "bench": "node scripts/bench.ts"
+  },
+  "devDependencies": {
+    "@lucide/vue": "1.94.0",
+    "@types/node": "24.10.1",
+    "@vitejs/plugin-vue": "6.0.2",
+    "playwright-core": "1.56.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vue": "3.5.48",
+    "vue-tsc": "3.2.6"
+  }
+}

@@ -1,0 +1,55 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:browser
+      - run: npm run bench -- --runs 6 --workers 2 --concurrency 3
+      - run: python scripts/release.py
+
+  release:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Queue Studio v0.1.0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package verified revision
+        run: |
+          mkdir assets
+          git archive --format=zip --prefix=queue-studio/ -o assets/Queue-Studio-v0.1.0.zip HEAD
+          cp docs/Queue-Studio-Replay.html assets/
+          
+          cd assets
+          sha256sum *.html *.zip > SHA256SUMS.txt
+      - name: Publish versioned binaries and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 assets/* --target "$GITHUB_SHA" \
+            --title 'Queue Studio v0.1.0 · 本地工作流调度与失败恢复' \
+            --notes '下载源码包，解压后按 README 启动完整服务。单个 HTML 提供离线运行回放。'
